@@ -2,6 +2,17 @@
 
 PowerHome 2 signs in with Tesla directly through Home Assistant's application credentials. It uses Tesla's Fleet API without requiring the Tesla Fleet integration, a Tesla car, a subscription to PowerHome or a separate PowerHome server. Tesla developer terms and fees may apply. This is a personal integration in testing.
 
+## Monitoring in 2.1
+
+Update PowerHome through HACS and restart Home Assistant. Keep your existing direct Tesla sign-in. Look under Settings → Devices & services → PowerHome → Devices. The generated controls card still contains only controls. Add readings to a dashboard from the device pages.
+
+- **Powerwall** shows percentage charged, energy remaining, capacity, battery, load, grid and solar power, grid and island status, and whether Storm Watch is currently active. The Storm Watch switch controls participation. The binary sensor shows an actual event.
+- **Daily energy** includes battery charged and discharged, grid imports and exports, solar generation and home usage. Totals reset according to the installation's local day. Power uses kW and energy uses kWh.
+- **Buy and sell calendars** show time-of-use periods when Tesla provides a V2 tariff schedule. A missing schedule leaves the corresponding calendar unavailable.
+- **Wall Connector** devices appear automatically for connectors Tesla identifies by DIN on the selected site. Each has power, vehicle identifier, energy delivered today and diagnostic state and fault codes. A non-Tesla car may not report a VIN. A connector registered to a different energy site will not appear. Charging energy requires identifiable Wh readings from Tesla's charge history. Unsupported or missing readings appear unavailable.
+
+Live readings refresh every minute. Settings and daily energy refresh every five minutes. Readings can lag behind Tesla's app. These polls use the existing energy permissions. Monitor Tesla API usage in your developer account.
+
 ## Set up once
 
 1. Create an app in the [Tesla developer portal](https://developer.tesla.com/dashboard). Use **Authorization Code and Machine-to-Machine**, the HTTPS origin of a domain you control and the redirect URI `https://my.home-assistant.io/redirect/oauth` for a default Home Assistant installation. If My Home Assistant is disabled use your HTTPS Home Assistant URL followed by `/auth/external/callback`. Enable **Energy Product Information** and **Energy Product Settings**. Keep your client ID and secret private.
@@ -51,4 +62,4 @@ If controls are missing, check Tesla Fleet permissions, enabled entities, site e
 
 ## Verification
 
-Run python -m unittest with PyYAML installed for offline tests. Home Assistant installation and live Powerwall operation still need verification.
+Run python -m unittest with PyYAML installed for offline tests. Home Assistant tests used simulated Tesla responses. Verify live readings and commands against the Tesla app.

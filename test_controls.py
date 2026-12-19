@@ -83,3 +83,46 @@ class DirectTesla(unittest.TestCase):
         for k, v in [("reserve", 101), ("grid_charging", 1), ("export", "bad")]:
             with self.assertRaises(ValueError):
                 command(k, v)
+
+
+class TelemetryTests(unittest.TestCase):
+    def test_history_with_midnight_and_fallback(self):
+        from datetime import datetime
+        from readings import energy
+        now = datetime.fromisoformat("2026-06-10T09:00:00+01:00")
+        rows = [{"timestamp": "2026-06-09T22:00:00Z", "total_home_usage": 8000},
+                {"timestamp": "2026-06-09T23:00:00Z", "total_home_usage": 100,
+                 "consumer_energy_imported_from_grid": 20, "grid_energy_imported": 0},
+                {"timestamp": "2026-06-10T00:05:00Z", "consumer_energy_imported_from_grid": 120,
+                 "consumer_energy_imported_from_solar": 80}]
+        self.assertEqual(energy({"time_series": rows}, now),
+                         {"total_home_usage": 300, "grid_energy_imported": 0})
+        self.assertEqual(energy({}, now), {})
+
+    def test_charge_history(self):
+        from datetime import datetime
+        from readings import delivered
+        now = datetime.now()
+        rows = [{"din": "a", "energy_delivered": 60}, {"din": "b", "energy_delivered": 0},
+                {"wall_connectors": [{"din": "a", "wall_connector_energy": 50}]},
+                {"energy_delivered": 5000}]
+        self.assertEqual(delivered({"time_series": rows}, now, {"a", "b"}), {"a": 110, "b": 0})
+        self.assertEqual(delivered({}, now, {"a"}), {})
+
+    def test_live_connectors(self):
+        from readings import connectors
+        units = connectors({"wall_connectors": [None, {}, {"din": "a", "wall_connector_power": 0}]})
+        self.assertEqual(units["a"]["wall_connector_power"], 0)
+        self.assertEqual(connectors({}), {})
+
+    def test_overnight_tariff(self):
+        from readings import tariff_events
+        from datetime import datetime, timedelta
+        now = datetime.fromisoformat("2026-01-01T00:30:00+00:00")
+        period = {"fromHour": 23, "toHour": 6, "toDayOfWeek": 6}
+        winter = {"fromMonth": 10, "toMonth": 4,
+                  "tou_periods": {"OFF_PEAK": {"periods": [period]}}}
+        events = list(tariff_events({"seasons": {"winter": winter}}, now, now + timedelta(hours=1)))
+        self.assertEqual(len(events), 1)
+        self.assertEqual(events[0][0].year, 2025)
+        self.assertEqual(events[0][1].hour, 6)

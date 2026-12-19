@@ -9,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_register_admin_service
 
 from homeassistant.helpers import config_entry_oauth2_flow as oauth, device_registry as dr
-from .runtime import Site
+from .runtime import Site, setup_readings
 from .controls import FIELDS, card, discover, plan
 
 DOMAIN = "powerhome"
@@ -66,7 +66,7 @@ async def async_setup(hass, config):
     return True
 
 
-PLATFORMS = ["switch", "number", "select"]
+PLATFORMS = ["switch", "number", "select", "sensor", "binary_sensor", "calendar"]
 
 
 async def async_setup_entry(hass, entry):
@@ -78,6 +78,7 @@ async def async_setup_entry(hass, entry):
     session = oauth.OAuth2Session(hass, entry, implementation)
     entry.runtime_data = Site(hass, entry, session)
     await entry.runtime_data.async_config_entry_first_refresh()
+    await setup_readings(entry.runtime_data)
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.data["energy_site"])},
         name=entry.title, manufacturer="Tesla", model="Powerwall",
