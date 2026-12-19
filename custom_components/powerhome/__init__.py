@@ -8,6 +8,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.service import async_register_admin_service
 
+from homeassistant.helpers import config_entry_oauth2_flow as oauth, device_registry as dr
+from .runtime import Site
 from .controls import FIELDS, card, discover, plan
 
 DOMAIN = "powerhome"
@@ -64,11 +66,34 @@ async def async_setup(hass, config):
     return True
 
 
+PLATFORMS = ["switch", "number", "select"]
+
+
 async def async_setup_entry(hass, entry):
-    hass.data[DOMAIN][entry.data["site"]] = asyncio.Lock()
+    if "energy_site" not in entry.data:
+        # Keep existing v1 installs functional until explicitly migrated.
+        hass.data[DOMAIN][entry.data["site"]] = asyncio.Lock()
+        return True
+    implementation = await oauth.async_get_config_entry_implementation(hass, entry)
+    session = oauth.OAuth2Session(hass, entry, implementation)
+    entry.runtime_data = Site(hass, entry, session)
+    await entry.runtime_data.async_config_entry_first_refresh()
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.data["energy_site"])},
+        name=entry.title, manufacturer="Tesla", model="Powerwall",
+    )
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    hass.data[DOMAIN][device.id] = asyncio.Lock()
     return True
 
 
 async def async_unload_entry(hass, entry):
-    hass.data[DOMAIN].pop(entry.data["site"], None)
+    if "energy_site" in entry.data:
+        if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+            return False
+        device = dr.async_get(hass).async_get_device(identifiers={(DOMAIN, entry.data["energy_site"])})
+        if device:
+            hass.data[DOMAIN].pop(device.id, None)
+    else:
+        hass.data[DOMAIN].pop(entry.data["site"], None)
     return True

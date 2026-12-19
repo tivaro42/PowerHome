@@ -1,16 +1,27 @@
-# PowerHome · Powerwall controls for Home Assistant
+# PowerHome · Personal Powerwall controls
 
-PowerHome brings five Tesla Fleet controls into a single dashboard card and adds an action for changing multiple settings in automations. No vehicle, vehicle permissions, charger pairing or Teslemetry account is required.
+PowerHome 2 signs in with Tesla directly through Home Assistant's application credentials. It uses Tesla's Fleet API without requiring the Tesla Fleet integration, a Tesla car, a subscription to PowerHome or a separate PowerHome server. Tesla developer terms and fees may apply. This is a personal integration in testing.
 
-## Setup
+## Set up once
 
-1. Configure [Home Assistant Tesla Fleet](https://www.home-assistant.io/integrations/tesla_fleet/) using its developer account and public key setup instructions. Authorize **Energy Product Information** and **Energy Product Settings**. Skip vehicle pairing. Check that your energy site appears under Tesla Fleet and enable the desired entities.
-2. In HACS open the three-dot menu → Custom repositories. Add https://github.com/tivaro42/PowerHome as an Integration. Search for PowerHome, download it and restart Home Assistant.
+1. Create an app in the [Tesla developer portal](https://developer.tesla.com/dashboard). Use **Authorization Code and Machine-to-Machine**, the HTTPS origin of a domain you control and the redirect URI `https://my.home-assistant.io/redirect/oauth` for a default Home Assistant installation. If My Home Assistant is disabled use your HTTPS Home Assistant URL followed by `/auth/external/callback`. Enable **Energy Product Information** and **Energy Product Settings**. Keep your client ID and secret private.
+2. If registering a new app, create a key pair on a trusted computer in a private directory outside your web root and Git repository.
 
-   For manual installation, extract the repository ZIP. Copy the entire powerhome folder from custom_components into /config/custom_components/ so that /config/custom_components/powerhome/manifest.json exists. Restart Home Assistant.
-3. Go to Settings → Devices & services → Add integration → PowerHome. Select your Tesla Fleet energy site. Repeat for additional sites.
-4. In Developer Tools → Actions choose **PowerHome → Generate dashboard card**, select the same site and run it. Open Home Assistant notifications. Copy the YAML beginning with `type: entities` into Edit dashboard → Add card → Manual. Save. Generating the card makes no changes to your Powerwall.
-5. Check the displayed settings against the Tesla app. The card operates Tesla Fleet entities directly. Changes take effect immediately. Regenerate the card after renaming entity IDs or enabling more controls.
+   ```sh
+   umask 077
+   openssl ecparam -name prime256v1 -genkey -noout -out private.pem
+   openssl ec -in private.pem -pubout -out com.tesla.3p.public-key.pem
+   ```
+
+   Host **only the public PEM** at `https://YOUR-DOMAIN/.well-known/appspecific/com.tesla.3p.public-key.pem`. Check the URL returns the PEM without authentication. Keep the private key offline. PowerHome does not need it. For an existing registered app keep its existing key. [Tesla registration guide](https://developer.tesla.com/docs/fleet-api/getting-started/what-is-fleet-api).
+3. In HACS → Custom repositories add https://github.com/tivaro42/PowerHome as an Integration, download PowerHome and restart Home Assistant.
+4. In Settings → Devices & services → ⋮ → Application credentials add **PowerHome** with your client ID and secret. Protect Home Assistant storage and backups. Never paste credentials into issues or chat.
+5. In Devices & services → Add integration → PowerHome sign in on Tesla's page and grant both energy permissions. Choose your Tesla account region and enter the hostname hosting the public key, without a path. PowerHome registers the app in that region. Omit the domain if already registered there. Choose the discovered Powerwall. China is unsupported.
+6. Open the PowerHome device to check the controls against Tesla's app. PowerHome polls settings every five minutes. To generate a dashboard card run **PowerHome → Generate dashboard card** under Developer Tools → Actions. Copy the YAML from notifications into a Manual dashboard card.
+
+### Upgrading from 1.x
+
+Existing entries continue to use their Tesla Fleet entities. To switch, add a new PowerHome entry using the steps above. Verify controls and update your automations and dashboard to use the new device before removing the old PowerHome entry. Avoid running duplicate automations.
 
 | Control | What it does |
 | --- | --- |
@@ -36,7 +47,7 @@ Other optional keys are grid_charging (boolean), export and mode. For the last t
 
 PowerHome's actions require administrator privileges. It checks requested values against current Home Assistant states before sending commands and skips unchanged settings. Commands run sequentially. If Tesla rejects a later command, earlier changes remain. Verify results in the Tesla app. Grid charging and export can affect your electricity bill.
 
-If controls are missing, check Tesla Fleet permissions, enabled entities, site eligibility and Home Assistant version. Discovery uses Tesla Fleet translation keys, which may change across releases. PowerHome does not control the connected car or Wall Connector.
+If controls are missing, check Tesla Fleet permissions, enabled entities, site eligibility and Home Assistant version. PowerHome does not control the connected car or Wall Connector.
 
 ## Verification
 

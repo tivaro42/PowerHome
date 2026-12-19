@@ -7,7 +7,9 @@ dashboard:
       required: true
       selector:
         device:
-          integration: tesla_fleet
+          filter:
+            - integration: powerhome
+            - integration: tesla_fleet
 apply:
   name: Apply Powerwall settings
   description: Change only the specified settings. Earlier changes persist if a later command fails.
@@ -17,7 +19,9 @@ apply:
       required: true
       selector:
         device:
-          integration: tesla_fleet
+          filter:
+            - integration: powerhome
+            - integration: tesla_fleet
     grid_charging:
       name: Allow charging from grid
       selector:

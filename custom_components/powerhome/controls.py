@@ -12,7 +12,7 @@ FIELDS = {
 def discover(entries):
     result = {}
     for entry in entries:
-        if entry.platform != "tesla_fleet" or entry.disabled_by is not None:
+        if entry.platform not in ("tesla_fleet", "powerhome") or entry.disabled_by is not None:
             continue
         for field, (domain, key, _) in FIELDS.items():
             if entry.domain == domain and entry.translation_key == key:

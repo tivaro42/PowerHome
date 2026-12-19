@@ -54,3 +54,32 @@ class TestPowerHome(unittest.TestCase):
         self.states[self.ids["mode"]].state = "unavailable"
         with self.assertRaises(ValueError):
             plan(self.ids, {"reserve": 50, "mode": "self_consumption"}, self.states.get)
+
+
+class DirectTesla(unittest.TestCase):
+    def test_discovery(self):
+        from fleet import batteries
+        products = [{"resource_type": "battery", "energy_site_id": 123, "site_name": "Home"},
+                    {"resource_type": "solar", "energy_site_id": 1}, {"vin": "car"}]
+        self.assertEqual(batteries(products), {"123": "Home"})
+
+    def test_read(self):
+        from fleet import values, GRID, EXPORT
+        result = values({"components": {GRID: True, EXPORT: "battery_ok"},
+                         "backup_reserve_percent": 30, "default_real_mode": "autonomous",
+                         "user_settings": {"storm_mode_enabled": False}})
+        self.assertEqual(result, dict(reserve=30, grid_charging=False, export="battery_ok",
+                                      mode="autonomous", storm_watch=False))
+        self.assertIsNone(values({})["storm_watch"])
+        self.assertIsNone(values({"components": {"battery": True}})["export"])
+
+    def test_body(self):
+        from fleet import command, GRID, EXPORT
+        self.assertEqual(command("grid_charging", True), ("grid_import_export", {GRID: False}))
+        self.assertEqual(command("export", "never"), ("grid_import_export", {EXPORT: "never"}))
+        self.assertEqual(command("reserve", 0), ("backup", {"backup_reserve_percent": 0}))
+        self.assertEqual(command("mode", "backup"), ("operation", {"default_real_mode": "backup"}))
+        self.assertEqual(command("storm_watch", False), ("storm_mode", {"enabled": False}))
+        for k, v in [("reserve", 101), ("grid_charging", 1), ("export", "bad")]:
+            with self.assertRaises(ValueError):
+                command(k, v)
