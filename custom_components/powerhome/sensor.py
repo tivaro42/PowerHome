@@ -4,7 +4,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .readings import DAILY, numeric
+from .readings import DAILY, numeric, charge_reading
 
 LIVE = {
     "percentage_charged": ("Percentage charged", "%"),
@@ -54,6 +54,7 @@ class Reading(CoordinatorEntity, SensorEntity):
     def __init__(self, site, key, name, unit, din=None):
         daily = key in DAILY or key == "delivered"
         super().__init__(site.daily if daily else site.live)
+        self.site = site
         self.key, self.din = key, din
         self._attr_name = name
         parent = ("powerhome", site.site)
@@ -75,10 +76,40 @@ class Reading(CoordinatorEntity, SensorEntity):
                 "%": SensorDeviceClass.BATTERY, "kWh": SensorDeviceClass.ENERGY,
                 "kW": SensorDeviceClass.POWER,
             }[unit]
-            if daily:
+            if key == "delivered":
+                self._attr_state_class = SensorStateClass.TOTAL
+            elif daily:
                 self._attr_state_class = SensorStateClass.TOTAL_INCREASING
             elif unit != "kWh":
                 self._attr_state_class = SensorStateClass.MEASUREMENT
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        if self.key == "delivered":
+            self.async_on_remove(self.site.live.async_add_listener(self._handle_coordinator_update))
+
+    @property
+    def last_reset(self):
+        if self.key != "delivered":
+            return None
+        from homeassistant.util import dt
+        return dt.now(self.site.zone).replace(hour=0, minute=0, second=0, microsecond=0)
+
+    @property
+    def charge(self):
+        from homeassistant.util import dt
+        record = self.site.charge.get(self.din, {})
+        if record.get("day") != dt.now(self.site.zone).date().isoformat():
+            record = {}
+        return charge_reading(record)
+
+    @property
+    def extra_state_attributes(self):
+        if self.key == "delivered":
+            return {"source": self.charge[1], "history_status": self.site.history_status}
+        if self.key in ("total_pack_energy", "energy_left"):
+            return {"source": (self.coordinator.data or {}).get("sources", {}).get(self.key)}
+        return None
 
     @property
     def native_value(self):
@@ -86,8 +117,11 @@ class Reading(CoordinatorEntity, SensorEntity):
         if self.din:
             data = data.get("units", {}).get(self.din)
             if self.key == "delivered":
-                return data / 1000 if numeric(data) else None
+                wh, _ = self.charge
+                return wh / 1000 if numeric(wh) else None
         value = (data or {}).get(self.key)
+        if self.key == "vin" and data and not str(value or "").strip():
+            return "Not reported"
         if self.native_unit_of_measurement:
             if not numeric(value):
                 return None

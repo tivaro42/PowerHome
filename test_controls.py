@@ -126,3 +126,47 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(len(events), 1)
         self.assertEqual(events[0][0].year, 2025)
         self.assertEqual(events[0][1].hour, 6)
+
+
+class MissingReadings(unittest.TestCase):
+    def test_capacity(self):
+        from readings import battery_readings
+        info = {"nameplate_energy": 13500}
+        r = battery_readings({"percentage_charged": 52.2}, info)
+        self.assertEqual(r["energy_left"], 7047)
+        self.assertIn("Estimated", r["sources"]["energy_left"])
+        self.assertEqual(battery_readings({"energy_left": 0}, info)["energy_left"], 0)
+        self.assertEqual(battery_readings({"total_pack_energy": 12100}, info)["total_pack_energy"], 12100)
+        self.assertIsNone(battery_readings({}, {})["total_pack_energy"])
+        pair = {"components": {"batteries": [info, info]}}
+        self.assertEqual(battery_readings({}, pair)["total_pack_energy"], 27000)
+        pair["battery_count"] = 3
+        self.assertIsNone(battery_readings({}, pair)["total_pack_energy"])
+
+    def test_observed_charge(self):
+        from datetime import datetime, timedelta, timezone
+        from readings import sample_charge, charge_reading
+        now = datetime(2026, 1, 1, 21, tzinfo=timezone.utc)
+        records = {}
+        unit = {"a": {"wall_connector_power": 7200}}
+        sample_charge(records, unit, now)
+        self.assertIsNone(charge_reading(records["a"])[0])
+        sample_charge(records, unit, now + timedelta(minutes=1))
+        self.assertEqual(charge_reading(records["a"])[0], 120)
+        sample_charge(records, unit, now + timedelta(minutes=10))
+        self.assertEqual(charge_reading(records["a"])[0], 120)
+        sample_charge(records, {}, now + timedelta(minutes=11))
+        sample_charge(records, unit, now + timedelta(minutes=12))
+        self.assertEqual(charge_reading(records["a"])[0], 120)
+        records["a"]["reported"] = 250
+        self.assertEqual(charge_reading(records["a"])[0], 250)
+        sample_charge(records, unit, now + timedelta(hours=3))
+        self.assertIsNone(charge_reading(records["a"])[0])
+
+    def test_diagnostics_hide_values_and_ids(self):
+        from readings import history_shape
+        shape = history_shape({"time_series": [{"din": "private", "energy": 12345,
+                                                "private-key": "private"}]})
+        self.assertNotIn("private", str(shape))
+        self.assertNotIn("12345", str(shape))
+        self.assertEqual(shape["time_series"]["first"]["energy"], "int")

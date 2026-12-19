@@ -85,7 +85,14 @@ class Telemetry(DataUpdateCoordinator):
 async def setup_readings(site):
     from urllib.parse import urlencode
     from homeassistant.util import dt
-    from .readings import connectors, delivered, energy
+    from homeassistant.helpers.storage import Store
+    from .readings import battery_readings, connectors, delivered, energy, history_shape, sample_charge
+
+    store = Store(site.hass, 1, f"powerhome.charge_{site.config_entry.entry_id}")
+    site.charge = await store.async_load() or {}
+    for record in site.charge.values():
+        record.pop("watts", None)  # Do not bridge restarts.
+    site.history_status = "pending"
 
     zone = site.info.get("installation_time_zone")
     site.zone = (await dt.async_get_time_zone(zone) if zone else None) or dt.get_default_time_zone()
@@ -106,7 +113,10 @@ async def setup_readings(site):
         if site.dins.difference(units) or (not units and not site.dins):
             units.update(connectors(await optional("charger_live_status")))
         site.dins.update(units)
-        return {**data, "units": units}
+        sample_charge(site.charge, units, dt.now(site.zone))
+        if site.charge:
+            store.async_delay_save(lambda: site.charge, 15)
+        return {**data, **battery_readings(data, site.info), "units": units}
 
     async def daily():
         now = dt.now(site.zone)
@@ -117,7 +127,20 @@ async def setup_readings(site):
                 "start_date": now.replace(hour=0, minute=0, second=0, microsecond=0).isoformat(),
                 "end_date": now.isoformat(timespec="seconds"),
             })
-            result["units"] = delivered(await optional("telemetry_history?" + query), now, site.dins)
+            history = await optional("telemetry_history?" + query)
+            site.history_shape = history_shape(history)
+            totals = delivered(history, now, site.dins)
+            site.history_status = ("reported" if totals else
+                                   "unrecognized" if history.get("time_series") else "no readings")
+            day = now.date().isoformat()
+            if totals and dt.now(site.zone).date() == now.date():
+                for din, wh in totals.items():
+                    record = site.charge.get(din)
+                    if not record or record["day"] != day:
+                        record = site.charge[din] = {"day": day}
+                    record["reported"] = wh
+                store.async_delay_save(lambda: site.charge, 15)
+            result["units"] = totals
         return result
 
     site.live = Telemetry(site, "live", 60, live)

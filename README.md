@@ -63,3 +63,11 @@ If controls are missing, check Tesla Fleet permissions, enabled entities, site e
 ## Verification
 
 Run python -m unittest with PyYAML installed for offline tests. Home Assistant tests used simulated Tesla responses. Verify live readings and commands against the Tesla app.
+
+### Reading sources in 2.1.1
+
+In Developer Tools → States, look at the **source** attribute of Battery capacity, Energy remaining and Energy delivered. Live battery data takes priority over rated capacity. If Tesla omits remaining energy, PowerHome multiplies capacity by the charge percentage. Rated capacity can exceed actual usable capacity. If Tesla supplies neither site nor pack ratings, no capacity is assumed.
+
+When the site supplies no recognized charge history for a connector, PowerHome estimates today's delivered energy from consecutive power samples. The first estimate appears after two readings. Monitoring starts with this version and skips gaps over 150 seconds, missing readings and restart gaps. It cannot reconstruct earlier charging that day. At local midnight the counter resets. A Tesla total takes precedence as soon as received and is retained for the day if subsequent history requests fail. The history_status attribute describes the latest site request. Do not use estimated totals for billing. A blank vehicle identifier appears as “Not reported”.
+
+For troubleshooting, download PowerHome diagnostics from the integration menu. The integration reports battery data sources, connector count and a filtered summary of charging history field types. Review any file before sharing it.

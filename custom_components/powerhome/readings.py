@@ -100,3 +100,86 @@ def tariff_events(tariff, start, end):
                     if finish > start and begin < end:
                         yield begin, finish, label, rates.get(label, rates.get("ALL"))
         day += timedelta(days=1)
+
+
+def battery_readings(live, info):
+    """Prefer live Wh, then use Tesla's rated site capacity in Wh."""
+    result = {}
+    sources = {}
+    capacity = live.get("total_pack_energy")
+    if numeric(capacity) and capacity > 0:
+        sources["total_pack_energy"] = "Tesla live"
+    else:
+        capacity = info.get("nameplate_energy")
+        if not numeric(capacity) or capacity <= 0:
+            batteries = (info.get("components") or {}).get("batteries") or []
+            if (batteries and info.get("battery_count", len(batteries)) == len(batteries)
+                    and all(isinstance(b, dict) and numeric(b.get("nameplate_energy"))
+                            and b["nameplate_energy"] > 0 for b in batteries)):
+                capacity = sum(b["nameplate_energy"] for b in batteries)
+            else:
+                capacity = None
+        if capacity:
+            sources["total_pack_energy"] = "Tesla rated capacity"
+    result["total_pack_energy"] = capacity
+    remaining = live.get("energy_left")
+    percent = live.get("percentage_charged")
+    if numeric(remaining):
+        sources["energy_left"] = "Tesla live"
+    elif capacity and numeric(percent) and 0 <= percent <= 100:
+        remaining = capacity * percent / 100
+        sources["energy_left"] = "Estimated from charge and " + sources["total_pack_energy"]
+    else:
+        remaining = None
+    result["energy_left"] = remaining
+    result["sources"] = sources
+    return result
+
+
+def sample_charge(records, units, now):
+    """Integrate short intervals between consecutive power samples, in Wh."""
+    day = now.date().isoformat()
+    for din in list(records):
+        if records[din]["day"] != day:
+            del records[din]
+        elif din not in units:
+            records[din].pop("watts", None)
+    for din, unit in units.items():
+        watts = unit.get("wall_connector_power")
+        rec = records.setdefault(din, {"day": day})
+        previous = rec.pop("watts", None)
+        if not numeric(watts) or watts < 0:
+            continue
+        elapsed = now.timestamp() - rec.get("time", now.timestamp())
+        if previous is not None and 0 < elapsed <= 150:
+            rec["wh"] = rec.get("wh", 0) + (previous + watts) * elapsed / 7200
+        rec.update(time=now.timestamp(), watts=watts)
+
+
+def charge_reading(record):
+    if "reported" in record:
+        return record["reported"], "Tesla charge history"
+    if "wh" in record:
+        return record["wh"], "Estimated from observed power today"
+    return None, "Waiting for power samples"
+
+
+def history_shape(data):
+    """Summarize expected field types and count unknown keys without exposing IDs."""
+    allowed = {
+        "time_series", "timestamp", "wall_connectors", "wall_connector_din", "din",
+        "wall_connector_energy", "energy_delivered", "charge_energy", "energy_wh",
+        "energy", "charges", "sessions", "energy_used", "energy_added",
+        "charge_energy_added", "wall_connector_power", "power", "value",
+        "charge", "energy_imported", "energy_charged", "total_energy", "data",
+    }
+
+    def describe(item, depth):
+        if depth and isinstance(item, list):
+            return {"count": len(item), "first": describe(item[0], depth - 1) if item else None}
+        if depth and isinstance(item, dict):
+            return {"other_fields": len(item.keys() - allowed),
+                    **{k: describe(v, depth - 1) for k, v in item.items() if k in allowed}}
+        return type(item).__name__
+
+    return describe(data, 5)
