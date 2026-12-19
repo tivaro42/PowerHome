@@ -69,6 +69,25 @@ async def async_setup(hass, config):
 PLATFORMS = ["switch", "number", "select", "sensor", "binary_sensor", "calendar"]
 
 
+def migrate_sensors(hass, entry):
+    """Apply the 2.2 layout once, keeping subsequent user overrides."""
+    if entry.data.get("sensor_layout") == 2:
+        return
+    site = entry.data["energy_site"]
+    registry = er.async_get(hass)
+    retired = {f"{site}_{key}" for key in ("total_pack_energy", "energy_left", "grid_status")}
+    for item in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if item.platform != DOMAIN or item.domain != "sensor":
+            continue
+        if item.unique_id in retired:
+            registry.async_remove(item.entity_id)
+        elif (item.unique_id.startswith(f"{site}_wc_")
+              and item.unique_id.endswith(("_wall_connector_state", "_wall_connector_fault_state"))
+              and item.disabled_by is None):
+            registry.async_update_entity(item.entity_id, disabled_by=er.RegistryEntryDisabler.INTEGRATION)
+    hass.config_entries.async_update_entry(entry, data={**entry.data, "sensor_layout": 2})
+
+
 async def async_setup_entry(hass, entry):
     if "energy_site" not in entry.data:
         # Keep existing v1 installs functional until explicitly migrated.
@@ -78,6 +97,7 @@ async def async_setup_entry(hass, entry):
     session = oauth.OAuth2Session(hass, entry, implementation)
     entry.runtime_data = Site(hass, entry, session)
     await entry.runtime_data.async_config_entry_first_refresh()
+    migrate_sensors(hass, entry)
     await setup_readings(entry.runtime_data)
     device = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id, identifiers={(DOMAIN, entry.data["energy_site"])},

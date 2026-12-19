@@ -4,7 +4,7 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .readings import DAILY, numeric, charge_reading
+from .readings import DAILY, DETAILS, numeric, charge_reading
 
 LIVE = {
     "percentage_charged": ("Percentage charged", "%"),
@@ -13,9 +13,7 @@ LIVE = {
     "load_power": ("Load power", "kW"),
     "solar_power": ("Solar power", "kW"),
     "island_status": ("Island status", None),
-    "grid_status": ("Grid status", None),
-    "energy_left": ("Energy remaining", "kWh"),
-    "total_pack_energy": ("Battery capacity", "kWh"),
+    "generator_power": ("Generator power", "kW"),
 }
 CHARGER = {
     "wall_connector_power": ("Power", "kW"),
@@ -26,11 +24,41 @@ CHARGER = {
 }
 
 
+DIAGNOSTICS = {"wall_connector_state", "wall_connector_fault_state"}
+ICONS = {
+    "battery_power": "home-battery",
+    "total_battery_charge": "battery-arrow-up",
+    "total_battery_discharge": "battery-arrow-down",
+    "total_grid_energy_exported": "transmission-tower-export",
+    "grid_energy_imported": "transmission-tower-import",
+    "grid_power": "transmission-tower",
+    "load_power": "power-plug",
+    "total_home_usage": "home-lightning-bolt",
+    "solar_power": "solar-power",
+    "total_solar_generation": "solar-power-variant",
+    "generator_power": "generator-stationary",
+    "vin": "car-electric",
+    "battery_energy_exported": "battery-arrow-down",
+    "generator_energy_exported": "generator-stationary",
+    "solar_energy_exported": "solar-power-variant",
+    "grid_services_energy_exported": "transmission-tower-export",
+    "grid_services_energy_imported": "transmission-tower-import",
+}
+for field in DETAILS:
+    if "_from_" in field:
+        ICONS[field] = {
+            "solar": "solar-power", "grid": "transmission-tower-import",
+            "generator": "generator-stationary",
+            "battery": "home-battery" if field.startswith("consumer") else "battery-arrow-down",
+        }[field.split("_from_")[1]]
+
+
 async def async_setup_entry(hass, entry, async_add_entities):
     site = entry.runtime_data
     async_add_entities(
         [Reading(site, k, name, unit) for k, (name, unit) in LIVE.items()]
         + [Reading(site, k, name, "kWh") for k, (name, _) in DAILY.items()]
+        + [Reading(site, k, name, "kWh") for k, name in DETAILS.items()]
     )
     known = set()
 
@@ -52,7 +80,7 @@ class Reading(CoordinatorEntity, SensorEntity):
     _attr_has_entity_name = True
 
     def __init__(self, site, key, name, unit, din=None):
-        daily = key in DAILY or key == "delivered"
+        daily = key in DAILY or key in DETAILS or key == "delivered"
         super().__init__(site.daily if daily else site.live)
         self.site = site
         self.key, self.din = key, din
@@ -65,13 +93,24 @@ class Reading(CoordinatorEntity, SensorEntity):
             self._attr_device_info = {
                 "identifiers": {("powerhome", device)}, "via_device": parent,
                 "manufacturer": "Tesla", "model": "Wall Connector",
+                "serial_number": din.rsplit("-", 1)[-1],
                 "name": "Wall Connector" if len(site.dins) == 1 else f"Wall Connector {din[-5:]}",
             }
-        if key in ("wall_connector_state", "wall_connector_fault_state"):
+        self._attr_entity_registry_enabled_default = (
+            key not in DETAILS and key != "generator_power" and key not in DIAGNOSTICS
+        )
+        if key in ICONS or din:
+            self._attr_icon = "mdi:" + ICONS.get(key, "ev-station")
+        if key == "island_status":
+            self._attr_translation_key = "island_status"
+            self._attr_device_class = SensorDeviceClass.ENUM
+            self._attr_options = ["on_grid", "off_grid", "off_grid_intentional",
+                                  "off_grid_unintentional", "island_status_unknown"]
+        if key in DIAGNOSTICS:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
         if unit:
             self._attr_native_unit_of_measurement = unit
-            self._attr_suggested_display_precision = 1 if unit == "%" else 2
+            self._attr_suggested_display_precision = 2
             self._attr_device_class = {
                 "%": SensorDeviceClass.BATTERY, "kWh": SensorDeviceClass.ENERGY,
                 "kW": SensorDeviceClass.POWER,
@@ -107,8 +146,17 @@ class Reading(CoordinatorEntity, SensorEntity):
     def extra_state_attributes(self):
         if self.key == "delivered":
             return {"source": self.charge[1], "history_status": self.site.history_status}
-        if self.key in ("total_pack_energy", "energy_left"):
-            return {"source": (self.coordinator.data or {}).get("sources", {}).get(self.key)}
+        data = self.coordinator.data or {}
+        if self.key == "island_status":
+            return {"grid_status": data.get("grid_status")}
+        if self.key == "percentage_charged":
+            attrs = {}
+            for key, label in (("total_pack_energy", "battery_capacity_kwh"),
+                               ("energy_left", "energy_remaining_kwh")):
+                if numeric(data.get(key)):
+                    attrs[label] = data[key] / 1000
+                    attrs[label + "_source"] = data.get("sources", {}).get(key)
+            return attrs
         return None
 
     @property
@@ -121,7 +169,7 @@ class Reading(CoordinatorEntity, SensorEntity):
                 return wh / 1000 if numeric(wh) else None
         value = (data or {}).get(self.key)
         if self.key == "vin" and data and not str(value or "").strip():
-            return "Not reported"
+            return "Disconnected"
         if self.native_unit_of_measurement:
             if not numeric(value):
                 return None

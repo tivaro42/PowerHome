@@ -96,7 +96,9 @@ class TelemetryTests(unittest.TestCase):
                 {"timestamp": "2026-06-10T00:05:00Z", "consumer_energy_imported_from_grid": 120,
                  "consumer_energy_imported_from_solar": 80}]
         self.assertEqual(energy({"time_series": rows}, now),
-                         {"total_home_usage": 300, "grid_energy_imported": 0})
+                         {"total_home_usage": 300, "grid_energy_imported": 0,
+                          "consumer_energy_imported_from_grid": 140,
+                          "consumer_energy_imported_from_solar": 80})
         self.assertEqual(energy({}, now), {})
 
     def test_charge_history(self):
@@ -170,3 +172,17 @@ class MissingReadings(unittest.TestCase):
         self.assertNotIn("private", str(shape))
         self.assertNotIn("12345", str(shape))
         self.assertEqual(shape["time_series"]["first"]["energy"], "int")
+
+
+class DetailTests(unittest.TestCase):
+    def test_daily_details(self):
+        from datetime import datetime
+        from readings import DETAILS, energy
+        self.assertEqual(len(DETAILS), 15)
+        row = {k: i for i, k in enumerate(DETAILS)}
+        totals = energy({"time_series": [row, row]}, datetime.now())
+        for key, value in row.items():
+            self.assertEqual(totals[key], 2 * value)
+        self.assertEqual(totals["total_battery_discharge"], 0)
+        self.assertEqual(totals["total_home_usage"], sum(
+            2 * v for k, v in row.items() if k.startswith("consumer_")))

@@ -4,27 +4,61 @@
       "register": {
         "title": "Connect your Tesla app",
         "description": "Select your Tesla account region. For a new app, enter the domain hosting your Tesla public key, without https:// or a path. Leave it out only if already registered in this region.",
-        "data": {"region": "Region", "domain": "Public key domain"}
+        "data": {
+          "region": "Region",
+          "domain": "Public key domain"
+        }
       },
-      "site": {"title":"Choose your Powerwall","data":{"energy_site":"Energy site"}},
-      "reauth_confirm": {"title":"Sign in to Tesla again","description":"Use the account with access to this Powerwall."}
+      "site": {
+        "title": "Choose your Powerwall",
+        "data": {
+          "energy_site": "Energy site"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Sign in to Tesla again",
+        "description": "Use the account with access to this Powerwall."
+      }
     },
     "error": {
       "cannot_connect": "Check your Tesla app, region, public key domain and energy permissions.",
       "no_sites": "Tesla returned no Powerwalls. Check the account and energy permissions."
     },
     "abort": {
-      "already_configured":"This Powerwall is already configured.",
-      "wrong_site":"This account cannot access the configured Powerwall.",
-      "cannot_connect":"Could not retrieve Tesla products.",
-      "reauth_successful":"Tesla sign-in renewed.",
-      "missing_configuration":"Add your Tesla app credentials under Application credentials for PowerHome."
+      "already_configured": "This Powerwall is already configured.",
+      "wrong_site": "This account cannot access the configured Powerwall.",
+      "cannot_connect": "Could not retrieve Tesla products.",
+      "reauth_successful": "Tesla sign-in renewed.",
+      "missing_configuration": "Add your Tesla app credentials under Application credentials for PowerHome."
     }
   },
   "entity": {
     "select": {
-      "components_customer_preferred_export_rule":{"state":{"never":"No export","pv_only":"Solar only","battery_ok":"Solar and battery"}},
-      "default_real_mode":{"state":{"autonomous":"Time-Based Control","self_consumption":"Self-Powered","backup":"Backup"}}
+      "components_customer_preferred_export_rule": {
+        "state": {
+          "never": "No export",
+          "pv_only": "Solar only",
+          "battery_ok": "Solar and battery"
+        }
+      },
+      "default_real_mode": {
+        "state": {
+          "autonomous": "Time-Based Control",
+          "self_consumption": "Self-Powered",
+          "backup": "Backup"
+        }
+      }
+    },
+    "sensor": {
+      "island_status": {
+        "state": {
+          "on_grid": "On-grid",
+          "off_grid": "Off-grid",
+          "off_grid_intentional": "Off-grid (intentional)",
+          "off_grid_unintentional": "Off-grid (unintentional)",
+          "island_status_unknown": "Unknown"
+        }
+      }
     }
   }
 }

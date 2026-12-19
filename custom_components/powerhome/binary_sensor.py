@@ -8,8 +8,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class Storm(CoordinatorEntity, BinarySensorEntity):
     _attr_has_entity_name = True
-    _attr_name = "Storm Watch active"
-    _attr_icon = "mdi:weather-lightning"
+    _attr_name = "Storm watch active"
+    _attr_icon = "mdi:weather-hurricane"
 
     def __init__(self, site):
         super().__init__(site.live)

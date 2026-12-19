@@ -12,6 +12,25 @@ DAILY = {
 }
 
 
+# Raw daily flows are separate from the six summary readings.
+DETAILS = {
+    "battery_energy_exported": "Battery exported",
+    "generator_energy_exported": "Generator exported",
+    "grid_services_energy_exported": "Grid services exported",
+    "grid_services_energy_imported": "Grid services imported",
+    "solar_energy_exported": "Solar exported",
+}
+for target, direction, sources in (
+    ("battery", "imported", ("generator", "grid", "solar")),
+    ("consumer", "imported", ("battery", "generator", "grid", "solar")),
+    ("grid", "exported", ("battery", "generator", "solar")),
+):
+    for source in sources:
+        DETAILS[f"{target}_energy_{direction}_from_{source}"] = (
+            f"{target.capitalize()} {direction} from {source}"
+        )
+
+
 def numeric(v):
     return type(v) in (int, float) and isfinite(v)
 
@@ -40,6 +59,9 @@ def today(data, now):
 def energy(data, now):
     totals = {}
     for row in today(data, now):
+        for key in DETAILS:
+            if numeric(row.get(key)):
+                totals[key] = totals.get(key, 0) + row[key]
         for key, (_, fallback) in DAILY.items():
             value = row.get(key)
             if not numeric(value):
