@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {"user": {
+      "title": "PowerHome",
+      "description": "Choose the Tesla Fleet energy site containing your Powerwall. After setup, run PowerHome’s dashboard action to get your card.",
+      "data": {"site": "Energy site"}
+    }},
+    "error": {"invalid_site": "Choose an energy site with enabled, uniquely identifiable Powerwall controls."},
+    "abort": {"already_configured": "This energy site is already configured."}
+  }
+}

@@ -1,0 +1,46 @@
+dashboard:
+  name: Generate dashboard card
+  description: Send a card configuration to Home Assistant notifications. No settings change.
+  fields:
+    site:
+      name: Energy site
+      required: true
+      selector:
+        device:
+          integration: tesla_fleet
+apply:
+  name: Apply Powerwall settings
+  description: Change only the specified settings. Earlier changes persist if a later command fails.
+  fields:
+    site:
+      name: Energy site
+      required: true
+      selector:
+        device:
+          integration: tesla_fleet
+    grid_charging:
+      name: Allow charging from grid
+      selector:
+        boolean:
+    export:
+      name: Allow export
+      description: Use an exact value from the Allow export entity's options attribute.
+      selector:
+        text:
+    reserve:
+      name: Backup reserve
+      selector:
+        number:
+          min: 0
+          max: 100
+          step: 1
+          unit_of_measurement: "%"
+    mode:
+      name: Operation mode
+      description: Use an exact value from the Operation mode entity's options attribute.
+      selector:
+        text:
+    storm_watch:
+      name: Storm Watch
+      selector:
+        boolean:

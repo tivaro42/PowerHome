@@ -1,0 +1,16 @@
+{
+  "domain": "powerhome",
+  "name": "PowerHome",
+  "version": "1.0.0",
+  "dependencies": [
+    "tesla_fleet",
+    "persistent_notification"
+  ],
+  "config_flow": true,
+  "integration_type": "service",
+  "documentation": "https://github.com/tivaro42/PowerHome",
+  "codeowners": [
+    "@tivaro42"
+  ],
+  "issue_tracker": "https://github.com/tivaro42/PowerHome/issues"
+}
