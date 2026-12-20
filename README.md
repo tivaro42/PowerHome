@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="custom_components/powerhome/brand/dark_logo.png">
+  <img alt="PowerHome" src="custom_components/powerhome/brand/logo.png" width="410">
+</picture>
+
 # PowerHome · Personal Powerwall controls
 
 PowerHome 2 signs in with Tesla directly through Home Assistant's application credentials. It uses Tesla's Fleet API without requiring the Tesla Fleet integration, a Tesla car, a subscription to PowerHome or a separate PowerHome server. Tesla developer terms and fees may apply. This is a personal integration in testing.

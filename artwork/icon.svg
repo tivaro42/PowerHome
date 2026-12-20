@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="roof" x2=".35" y2="1">
+      <stop stop-color="#438aff"/><stop offset="1" stop-color="#2445ef"/>
+    </linearGradient>
+    <linearGradient id="base" x1=".95" y1=".1" x2=".25" y2="1">
+      <stop stop-color="#03d6bf"/><stop offset="1" stop-color="#0089c8"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#roof)" d="M 0,119 Q 0,100 15,88 L 107,8 Q 116,0 128,0 Q 140,0 149,8 L 162,19 L 68,143 Q 62,152 73,152 H 126 L 86,256 H 37 Q 0,256 0,219 Z"/>
+  <path fill="url(#base)" d="M 181,35 L 241,88 Q 256,100 256,119 V 219 Q 256,256 219,256 H 109 L 201,129 Q 207,120 196,120 H 148 Z"/>
+</svg>

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1742 256" width="1742" height="256">
+  <defs>
+    <linearGradient id="roof" x2=".35" y2="1">
+      <stop stop-color="#438aff"/><stop offset="1" stop-color="#2445ef"/>
+    </linearGradient>
+    <linearGradient id="base" x1=".95" y1=".1" x2=".25" y2="1">
+      <stop stop-color="#03d6bf"/><stop offset="1" stop-color="#0089c8"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#roof)" d="M 0,119 Q 0,100 15,88 L 107,8 Q 116,0 128,0 Q 140,0 149,8 L 162,19 L 68,143 Q 62,152 73,152 H 126 L 86,256 H 37 Q 0,256 0,219 Z"/>
+  <path fill="url(#base)" d="M 181,35 L 241,88 Q 256,100 256,119 V 219 Q 256,256 219,256 H 109 L 201,129 Q 207,120 196,120 H 148 Z"/>
+  <g transform="translate(300 26) scale(2)" fill="none" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <path stroke="#102247" transform="translate(0)" d="M10 93V9H43C76 9 76 57 43 57H10"/>
+    <path stroke="#102247" transform="translate(76)" d="M63 62a27 31 0 1 1-54 0a27 31 0 1 1 54 0Z"/>
+    <path stroke="#102247" transform="translate(152)" d="M8 33L25 92H28L47 36H49L68 92H71L88 33"/>
+    <path stroke="#102247" transform="translate(252)" d="M59 84C43 100 9 95 9 62C9 22 63 20 61 61H10"/>
+    <path stroke="#102247" transform="translate(326)" d="M10 93V33M10 59Q13 31 39 32"/>
+    <path stroke="#007f96" transform="translate(380)" d="M10 9V93M70 9V93M10 50H70"/>
+    <path stroke="#007f96" transform="translate(464)" d="M63 62a27 31 0 1 1-54 0a27 31 0 1 1 54 0Z"/>
+    <path stroke="#007f96" transform="translate(540)" d="M10 93V33M10 57C10 24 54 22 54 54V93M54 57C54 24 98 22 98 54V93"/>
+    <path stroke="#007f96" transform="translate(652)" d="M59 84C43 100 9 95 9 62C9 22 63 20 61 61H10"/>
+  </g>
+</svg>
