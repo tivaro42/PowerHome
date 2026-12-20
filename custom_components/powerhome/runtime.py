@@ -2,6 +2,9 @@
 import asyncio
 from datetime import timedelta
 import logging
+from time import monotonic
+
+from .lan import setup_lan, overlay
 
 import aiohttp
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
@@ -20,6 +23,8 @@ class Site(DataUpdateCoordinator):
         self.site = entry.data["energy_site"]
         self.base = SERVERS[entry.data["region"]] + "/api/1/energy_sites/" + self.site + "/"
         self.lock = asyncio.Lock()
+        self.gateway = None
+        self.last_store = 0
 
     async def request(self, endpoint, payload=None):
         try:
@@ -49,14 +54,25 @@ class Site(DataUpdateCoordinator):
             raise HomeAssistantError("Tesla communication failed") from err
 
     async def _async_update_data(self):
-        try:
-            async with self.lock:
+        async with self.lock:
+            try:
                 self.info = await self.request("site_info")
-                return values(self.info)
-        except ConfigEntryAuthFailed:
-            raise
-        except HomeAssistantError as err:
-            raise UpdateFailed(str(err)) from err
+                reported = values(self.info)
+            except ConfigEntryAuthFailed:
+                raise
+            except HomeAssistantError as err:
+                if not self.gateway:
+                    raise UpdateFailed(str(err)) from err
+                reported = {}
+            if self.gateway and self.config_entry.options.get("local_writes"):
+                try:
+                    async with asyncio.timeout(10):
+                        reported.update(await self.gateway.settings())
+                except Exception:
+                    self.gateway.last_success = None
+            if not reported:
+                raise UpdateFailed("No Powerwall settings available")
+            return reported
 
     async def write(self, key, value):
         if self.data.get(key) is None:
@@ -66,7 +82,17 @@ class Site(DataUpdateCoordinator):
         except ValueError as err:
             raise HomeAssistantError(str(err)) from err
         async with self.lock:
-            await self.request(endpoint, payload)
+            sent = False
+            if self.gateway and self.config_entry.options.get("local_writes"):
+                try:
+                    async with asyncio.timeout(20):
+                        sent = await self.gateway.send(endpoint, payload)
+                except Exception:
+                    raise HomeAssistantError(
+                        "Local command unconfirmed. Check Tesla before retrying. No cloud retry sent."
+                    ) from None
+            if not sent:
+                await self.request(endpoint, payload)
         await self.async_request_refresh()
 
 
@@ -98,6 +124,11 @@ async def setup_readings(site):
     site.zone = (await dt.async_get_time_zone(zone) if zone else None) or dt.get_default_time_zone()
     site.dins = set(connectors(site.info.get("components") or {}))
 
+    await setup_lan(site)
+    local = bool(site.gateway or site.chargers)
+    cloud, cloud_units = {}, {}
+    refresh_at = 0
+
     async def optional(endpoint):
         try:
             return await site.request(endpoint)
@@ -108,13 +139,20 @@ async def setup_readings(site):
             return {}
 
     async def live():
-        data = await optional("live_status")
-        units = connectors(data)
-        if site.dins.difference(units) or (not units and not site.dins):
-            units.update(connectors(await optional("charger_live_status")))
-        site.dins.update(units)
+        nonlocal cloud, cloud_units, refresh_at
+        if not local or monotonic() >= refresh_at:
+            cloud = await optional("live_status")
+            cloud_units = connectors(cloud)
+            if site.dins.difference(cloud_units) or (not cloud_units and not site.dins):
+                cloud_units.update(connectors(await optional("charger_live_status")))
+            site.dins.update(cloud_units)
+            refresh_at = monotonic() + 60
+        data, units = dict(cloud), dict(cloud_units)
+        if local:
+            await overlay(site, data, units)
         sample_charge(site.charge, units, dt.now(site.zone))
-        if site.charge:
+        if site.charge and monotonic() - site.last_store >= 55:
+            site.last_store = monotonic()
             store.async_delay_save(lambda: site.charge, 15)
         return {**data, **battery_readings(data, site.info), "units": units}
 
@@ -143,11 +181,19 @@ async def setup_readings(site):
             result["units"] = totals
         return result
 
-    site.live = Telemetry(site, "live", 60, live)
+    site.packs = None
+    if site.gateway:
+        from .packs import read_packs
+        site.packs = Telemetry(site, "battery packs", 300, lambda: read_packs(site))
+
+    site.live = Telemetry(site, "live", 10 if local else 60, live)
     site.daily = Telemetry(site, "daily", 300, daily)
     async def initial_refresh():
         await site.live.async_refresh()
-        await site.daily.async_refresh()
+        if site.packs:
+            await asyncio.gather(site.daily.async_refresh(), site.packs.async_refresh())
+        else:
+            await site.daily.async_refresh()
 
     site.config_entry.async_create_background_task(
         site.hass, initial_refresh(), "PowerHome first telemetry refresh"

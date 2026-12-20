@@ -17,8 +17,10 @@ async def async_setup_entry(hass, entry, async_add_entities):
         units = (site.live.data or {}).get("units", {})
         new = []
         for din in sorted(site.dins):
-            for key in ("charging_status", "cable_connected"):
+            for key in ("charging_status", "cable_connected", "contactor_closed"):
                 if (din, key) in known:
+                    continue
+                if key == "contactor_closed" and din not in site.chargers:
                     continue
                 if key == "cable_connected" and cable_connected(units.get(din, {})) is None:
                     continue
@@ -43,6 +45,9 @@ class ConnectorStatus(CoordinatorEntity, BinarySensorEntity):
             self._attr_name = "Charging status"
             self._attr_device_class = BinarySensorDeviceClass.BATTERY_CHARGING
             self._read = charging
+        elif key == "contactor_closed":
+            self._attr_name = "Contactor closed"
+            self._read = lambda unit: unit.get("contactor_closed")
         else:
             self._attr_name = "Cable connected"
             self._attr_device_class = BinarySensorDeviceClass.CONNECTIVITY

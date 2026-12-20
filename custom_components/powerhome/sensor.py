@@ -25,6 +25,27 @@ CHARGER = {
 }
 
 
+LOCAL = {
+    "session_energy_wh": ("Session energy", "kWh"),
+    "energy_wh": ("Lifetime energy", "kWh"),
+    "vehicle_current_a": ("Vehicle current", "A"),
+    "grid_v": ("Grid voltage", "V"),
+    "grid_hz": ("Grid frequency", "Hz"),
+    "handle_temp_c": ("Handle temperature", "°C"),
+    "mcu_temp_c": ("MCU temperature", "°C"),
+    "pcba_temp_c": ("PCB temperature", "°C"),
+    "evse_state": ("Connector status", None),
+}
+for phase in "ABC":
+    LOCAL[f"voltage{phase}_v"] = (f"Phase {phase} voltage", "V")
+    LOCAL[f"current{phase}_a"] = (f"Phase {phase} current", "A")
+
+EVSE = {
+    0: "Booting", 1: "Vehicle not connected", 2: "Vehicle connected",
+    4: "Ready to charge", 6: "Negotiating", 7: "Error", 8: "Charging finished",
+    9: "Waiting for car", 10: "Charging (reduced)", 11: "Charging",
+}
+
 DIAGNOSTICS = {"wall_connector_state", "wall_connector_fault_state"}
 ICONS = {
     "battery_power": "home-battery",
@@ -61,6 +82,9 @@ async def async_setup_entry(hass, entry, async_add_entities):
         + [Reading(site, k, name, "kWh") for k, (name, _) in DAILY.items()]
         + [Reading(site, k, name, "kWh") for k, name in DETAILS.items()]
     )
+    if site.packs:
+        from .packs import setup_packs
+        setup_packs(site, entry, async_add_entities)
     known = set()
 
     @callback
@@ -70,7 +94,8 @@ async def async_setup_entry(hass, entry, async_add_entities):
             known.update(new)
             async_add_entities([
                 Reading(site, key, name, unit, din)
-                for din in sorted(new) for key, (name, unit) in CHARGER.items()
+                for din in sorted(new)
+                for key, (name, unit) in (CHARGER | (LOCAL if din in site.chargers else {})).items()
             ])
 
     add_connectors()
@@ -95,6 +120,8 @@ class Reading(CoordinatorEntity, SensorEntity):
         self._attr_entity_registry_enabled_default = (
             key not in DETAILS and key != "generator_power" and key not in DIAGNOSTICS
         )
+        if key in LOCAL and (key.startswith(("voltage", "current")) or key.endswith("_temp_c")):
+            self._attr_entity_registry_enabled_default = False
         if key in ICONS or din:
             self._attr_icon = "mdi:" + ICONS.get(key, "ev-station")
         if key == "island_status":
@@ -108,12 +135,14 @@ class Reading(CoordinatorEntity, SensorEntity):
             self._attr_native_unit_of_measurement = unit
             self._attr_suggested_display_precision = 2
             self._attr_device_class = {
+                "A": SensorDeviceClass.CURRENT, "V": SensorDeviceClass.VOLTAGE,
+                "Hz": SensorDeviceClass.FREQUENCY, "°C": SensorDeviceClass.TEMPERATURE,
                 "%": SensorDeviceClass.BATTERY, "kWh": SensorDeviceClass.ENERGY,
                 "kW": SensorDeviceClass.POWER,
             }[unit]
             if key == "delivered":
                 self._attr_state_class = SensorStateClass.TOTAL
-            elif daily:
+            elif daily or key == "energy_wh":
                 self._attr_state_class = SensorStateClass.TOTAL_INCREASING
             elif unit != "kWh":
                 self._attr_state_class = SensorStateClass.MEASUREMENT
@@ -143,10 +172,13 @@ class Reading(CoordinatorEntity, SensorEntity):
         if self.key == "delivered":
             return {"source": self.charge[1], "history_status": self.site.history_status}
         data = self.coordinator.data or {}
+        if self.key == "wall_connector_power":
+            local = data.get("units", {}).get(self.din, {}).get("local_power")
+            return {"source": "Local calculation" if local else "Tesla cloud"}
         if self.key == "island_status":
             return {"grid_status": data.get("grid_status")}
         if self.key == "percentage_charged":
-            attrs = {}
+            attrs = {"source": "Local" if self.key in data.get("local_fields", []) else "Tesla cloud"}
             for key, label in (("total_pack_energy", "battery_capacity_kwh"),
                                ("energy_left", "energy_remaining_kwh")):
                 if numeric(data.get(key)):
@@ -164,12 +196,14 @@ class Reading(CoordinatorEntity, SensorEntity):
                 wh, _ = self.charge
                 return wh / 1000 if numeric(wh) else None
         value = (data or {}).get(self.key)
+        if self.key == "evse_state":
+            return EVSE.get(value) if numeric(value) else None
         if self.key == "vin":
             return vehicle_label(data or {})
         if self.native_unit_of_measurement:
             if not numeric(value):
                 return None
-            return value if self.key == "percentage_charged" else value / 1000
+            return value / 1000 if self.native_unit_of_measurement in ("kWh", "kW") else value
         return value if isinstance(value, (str, int)) else None
 
     @property

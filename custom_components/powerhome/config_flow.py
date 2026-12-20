@@ -4,6 +4,8 @@ import re
 
 import aiohttp
 import voluptuous as vol
+from homeassistant.core import callback
+from .options import LocalOptions
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.config_entry_oauth2_flow import AbstractOAuth2FlowHandler
 
@@ -14,6 +16,11 @@ from .fleet import SERVERS, batteries
 
 class PowerHomeFlow(AbstractOAuth2FlowHandler, domain=DOMAIN):
     DOMAIN = DOMAIN
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return LocalOptions()
 
     @property
     def logger(self):

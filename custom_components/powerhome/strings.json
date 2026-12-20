@@ -60,5 +60,61 @@
         }
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Local network (beta)",
+        "menu_options": {
+          "gateway": "Pair or edit Powerwall",
+          "charger": "Add or edit Wall Connector",
+          "remove_charger": "Remove local Wall Connector link",
+          "remove_gateway": "Remove local Powerwall link"
+        }
+      },
+      "charger": {
+        "title": "Local Wall Connector",
+        "description": "Enter the private IPv4 address of a Gen 3 connector shown on this Tesla site. PowerHome checks its serial number. Repeat for additional connectors.",
+        "data": {
+          "host": "Wall Connector IP address",
+          "three_phase": "Three-phase supply (leave off for single or split phase)"
+        }
+      },
+      "gateway": {
+        "title": "Powerwall pairing",
+        "description": "Register a dedicated PowerHome public key through Tesla. This requests gateway access and starts a short approval window. Leave unchecked when editing an already paired gateway. Use a trusted home network.",
+        "data": {
+          "register": "Register the local key with Tesla"
+        }
+      },
+      "verify": {
+        "title": "Verify local access",
+        "description": "For a new key, follow Tesla’s physical approval procedure for your primary Powerwall before continuing. Enter the local controller IP and last five characters of its device Wi-Fi password. Gateway 1 requires the full legacy customer password. Never enter your Tesla account password. Local writes are optional and use cloud fallback when the controller is offline.",
+        "data": {
+          "host": "Powerwall or gateway IP address",
+          "password": "Device password",
+          "local_writes": "Prefer local Powerwall commands"
+        }
+      },
+      "remove_charger": {
+        "title": "Remove a local charger link",
+        "data": {
+          "charger": "Charger IP address"
+        }
+      },
+      "remove_gateway": {
+        "title": "Remove local access",
+        "description": "This deletes PowerHome’s local key and password. It does not revoke the public key on the gateway. The site returns to cloud control."
+      }
+    },
+    "error": {
+      "charger": "Check the address, site membership and local connection. Wait for cloud discovery before retrying.",
+      "library": "Local Powerwall pairing requires a newer Home Assistant Tesla Fleet library. Cloud and charger options remain available.",
+      "registration": "Could not register or load the key. Check Tesla permissions and the Home Assistant version.",
+      "gateway": "Could not verify signed access. Check device identity, address, password and approval status."
+    },
+    "abort": {
+      "legacy": "Add a direct PowerHome site first."
+    }
   }
 }

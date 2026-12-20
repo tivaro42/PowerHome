@@ -118,3 +118,8 @@ async def async_unload_entry(hass, entry):
     else:
         hass.data[DOMAIN].pop(entry.data["site"], None)
     return True
+
+
+async def async_remove_entry(hass, entry):
+    from .pairing import storage
+    await storage(hass, entry).async_remove()

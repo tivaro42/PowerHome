@@ -2,7 +2,41 @@
 
 PowerHome 2 signs in with Tesla directly through Home Assistant's application credentials. It uses Tesla's Fleet API without requiring the Tesla Fleet integration, a Tesla car, a subscription to PowerHome or a separate PowerHome server. Tesla developer terms and fees may apply. This is a personal integration in testing.
 
-## Wall Connector charging status in 2.3
+## Optional local network connections · 2.4 beta
+
+PowerHome keeps the existing Tesla sign-in, entities and cloud controls. Local links are opt-in per site. **Cloud access is required for initial setup and startup.** History, tariffs, Storm Watch and unsupported settings continue to use Tesla. Local monitoring targets a 10-second interval alongside the one-minute Fleet poll. Slow responses can delay refreshes. A failed local device backs off for a minute while other devices keep updating.
+
+### Before pairing
+
+Use a trusted private network. Reserve each device’s IPv4 address in your router. PowerHome accepts private IPv4 addresses on 10/8, 172.16/12 or 192.168/16. Do not forward ports. The connector uses HTTP and the gateway library accepts self-signed HTTPS without certificate verification. Confirm the addresses yourself before entering credentials. A wrong gateway address can receive the device password before the identity check. Store Home Assistant backups securely. The local key and device password are in private Home Assistant storage, which is not an encrypted vault.
+
+In HACS update PowerHome from main and restart Home Assistant. Go to **Settings → Devices & services → PowerHome → Configure** for the existing direct site.
+
+### Wall Connector
+
+1. Choose **Add or edit Wall Connector**. Enter the charger IP. Enable three-phase only for three-phase service. Leave it off for single or split phase.
+2. Submit. The serial from the local version endpoint must match a connector on this Tesla site. If it fails, check that the device appears in PowerHome and is reachable from Home Assistant. Repeat for each charger.
+3. Compare Vehicle connected (Cable connected), Contactor closed, Connector status, Session energy, Lifetime energy, current, frequency and voltage with the car and Tesla app. Temperatures and individual phase readings start disabled. Power is estimated from voltage and current. Daily energy and session energy cover different periods.
+
+Gen 3 Wi-Fi devices with the local version, vitals and lifetime endpoints are the target. Universal models need compatible endpoints and a matching serial. No local charging commands are sent. **Remove local Wall Connector link** returns that charger to cloud monitoring.
+
+### Powerwall 2 and 3
+
+1. Choose **Pair or edit Powerwall**. Leave registration checked for a new link. PowerHome uses Home Assistant's version of the Python Tesla Fleet library without requiring a Tesla Fleet account entry. Builds without the Powerwall adapter cannot pair. Update Home Assistant if available. Do not manually replace its Python libraries.
+2. Submitting requests a dedicated local access key from Tesla for this site. It is independent of the developer application's public key. Follow Tesla’s physical approval instructions for your equipment during the pairing window. See [Home Assistant's description of the same pairing procedure](https://www.home-assistant.io/integrations/teslemetry/#local-powerwall-control). If unsure or if the system is providing backup power, defer pairing and consult your installer. Do not open electrical equipment or operate breakers for this setup.
+3. Enter the IP of the controller serving this site's gateway interface. For Powerwall 3 this may be the primary Powerwall itself. Use the last five characters of the device Wi-Fi password. A legacy Gateway 1 uses its full legacy customer password. Never use your Tesla account password here. PowerHome verifies the gateway identity and a signed read. If the window expires, restart registration.
+4. Start with local writes unchecked. Check Percentage charged → source for Local and compare readings. To enable local writes later, edit the gateway with registration unchecked, enter its credentials and enable **Prefer local Powerwall commands**.
+5. Backup reserve, operation mode, grid charging and export settings can use the gateway where supported. When no recent local reading is available the normal cloud route is used. An attempted local command that fails is never automatically replayed. Check Tesla's actual setting before retrying. Device and utility restrictions still apply.
+
+One controller represents the site. Multi-Powerwall and expansion sites use aggregate readings. When stable unit IDs and component data are available, extra battery devices report pack energy and raw charge every five minutes. Raw charge includes the battery buffer and may differ from the site display. No fixed capacity or battery count is assumed.
+
+**Remove local Powerwall link** forgets local credentials and restores cloud operation. It does not revoke an already registered public key on the Tesla side. Review authorized clients separately if decommissioning. Diagnostics expose local connection results without IPs, credentials or serials.
+
+### Compatibility and testing
+
+Local setup is experimental. It was exercised using simulated Home Assistant devices, the tesla-fleet-api 1.26.0 adapter and a sample Powerwall 3 with two expansions. The test supplied the adapter separately. Availability in an installed Home Assistant release depends on its packaged requirements. Real gateway pairing, firmware compatibility, Gen 3 and Universal hardware, multiple gateways and live commands still need field testing. Sites without a Powerwall are not yet selectable.
+
+## Wall Connector charging status
 
 **Charging status** uses the connector’s reported power. Home Assistant shows Charging at 100 W or more and Not charging below that threshold to filter out standby consumption. Invalid or missing power makes the sensor unavailable. Polling is once a minute. For automations use the device’s Charging status binary sensor and trigger on `off` → `on` or `on` → `off` to avoid treating lost telemetry as a stop.
 
@@ -72,7 +106,7 @@ If controls are missing, check Tesla Fleet permissions, enabled entities, site e
 
 ## Verification
 
-Run python -m unittest with PyYAML installed for offline tests. Home Assistant tests used simulated Tesla responses. Verify live readings and commands against the Tesla app.
+Run python -m unittest with PyYAML and aiohttp installed for offline tests. Home Assistant tests used simulated Tesla responses. Verify live readings and commands against the Tesla app.
 
 ### Reading sources
 

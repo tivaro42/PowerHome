@@ -5,7 +5,7 @@ from types import SimpleNamespace as Obj
 
 import yaml
 
-sys.path.insert(0, str(Path(__file__).parent / "custom_components" / "powerhome"))
+sys.path.append(str(Path(__file__).parent / "custom_components" / "powerhome"))
 from controls import FIELDS, card, discover, plan
 
 
