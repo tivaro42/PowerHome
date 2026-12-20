@@ -205,3 +205,24 @@ def history_shape(data):
         return type(item).__name__
 
     return describe(data, 5)
+
+
+def charging(unit):
+    """Ignore standby consumption, preserving unknown power as unavailable."""
+    watts = unit.get("wall_connector_power")
+    return watts >= 100 if numeric(watts) and watts >= 0 else None
+
+
+def cable_connected(unit):
+    """Only accept an explicit connector-level boolean."""
+    for field in ("cable_connected", "vehicle_connected", "plugged_in"):
+        if isinstance(value := unit.get(field), bool):
+            return value
+    return None
+
+
+def vehicle_label(unit):
+    vin = unit.get("vin")
+    if isinstance(vin, str) and vin.strip():
+        return vin.strip()
+    return "Unidentified" if unit else None

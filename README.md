@@ -2,11 +2,17 @@
 
 PowerHome 2 signs in with Tesla directly through Home Assistant's application credentials. It uses Tesla's Fleet API without requiring the Tesla Fleet integration, a Tesla car, a subscription to PowerHome or a separate PowerHome server. Tesla developer terms and fees may apply. This is a personal integration in testing.
 
-## Monitoring in 2.2
+## Wall Connector charging status in 2.3
+
+**Charging status** uses the connector’s reported power. Home Assistant shows Charging at 100 W or more and Not charging below that threshold to filter out standby consumption. Invalid or missing power makes the sensor unavailable. Polling is once a minute. For automations use the device’s Charging status binary sensor and trigger on `off` → `on` or `on` → `off` to avoid treating lost telemetry as a stop.
+
+**Vehicle** shows the VIN if supplied and Unidentified when the connector reports without one. **Cable connected** appears only if the connector reports an explicit connection flag. Zero power alone cannot distinguish a plugged-in car waiting to charge from an unplugged car.
+
+## Monitoring
 
 **Upgrade note** — Three standalone sensors from 2.1 are retired. Update any custom cards and automations using them. Percentage charged now carries `battery_capacity_kwh` and `energy_remaining_kwh` when available. Island status carries `grid_status`. The original five controls and other retained entity IDs are unchanged.
 
-The site has 15 enabled monitoring entities, including the tariff calendars. The 16 disabled by default are generator power and 15 daily flow breakdowns for battery, consumer, grid, generator, grid services and solar. Each Wall Connector has three enabled sensors. The first upgrade disables State code and Fault state code once. To enable optional readings, open Settings → Devices & services → Entities, filter by PowerHome and disabled status, and enable the desired entities. Later reloads preserve these choices.
+The site has 15 enabled monitoring entities, including the tariff calendars. The 16 disabled by default are generator power and 15 daily flow breakdowns for battery, consumer, grid, generator, grid services and solar. Each Wall Connector has four enabled readings plus cable status when supported. The first upgrade disables State code and Fault state code once. To enable optional readings, open Settings → Devices & services → Entities, filter by PowerHome and disabled status, and enable the desired entities. Later reloads preserve these choices.
 
 Update PowerHome through HACS and restart Home Assistant. Keep your existing direct Tesla sign-in. Look under Settings → Devices & services → PowerHome → Devices. The generated controls card still contains only controls. Add readings to a dashboard from the device pages.
 
@@ -72,6 +78,6 @@ Run python -m unittest with PyYAML installed for offline tests. Home Assistant t
 
 In Developer Tools → States, look at the source attributes on Percentage charged and Energy delivered. Live battery data takes priority over rated capacity. If Tesla omits remaining energy, PowerHome multiplies capacity by the charge percentage. Rated capacity can exceed actual usable capacity. If Tesla supplies neither site nor pack ratings, no capacity is assumed.
 
-When the site supplies no recognized charge history for a connector, PowerHome estimates today's delivered energy from consecutive power samples. The first estimate appears after two readings. Monitoring starts with this version and skips gaps over 150 seconds, missing readings and restart gaps. It cannot reconstruct earlier charging that day. At local midnight the counter resets. A Tesla total takes precedence as soon as received and is retained for the day if subsequent history requests fail. The history_status attribute describes the latest site request. Do not use estimated totals for billing. A blank vehicle ID appears as “Disconnected” even during active charging. Use Wall Connector power to check whether energy is flowing.
+When the site supplies no recognized charge history for a connector, PowerHome estimates today's delivered energy from consecutive power samples. The first estimate appears after two readings. Monitoring starts with this version and skips gaps over 150 seconds, missing readings and restart gaps. It cannot reconstruct earlier charging that day. At local midnight the counter resets. A Tesla total takes precedence as soon as received and is retained for the day if subsequent history requests fail. The history_status attribute describes the latest site request. Do not use estimated totals for billing. Use Charging status for activity even when Vehicle shows Unidentified.
 
 For troubleshooting, download PowerHome diagnostics from the integration menu. The integration reports battery data sources, connector count and a filtered summary of charging history field types. Review any file before sharing it.

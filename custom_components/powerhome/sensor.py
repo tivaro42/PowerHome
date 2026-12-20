@@ -4,7 +4,8 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .readings import DAILY, DETAILS, numeric, charge_reading
+from .entity import connector_device
+from .readings import DAILY, DETAILS, numeric, charge_reading, vehicle_label
 
 LIVE = {
     "percentage_charged": ("Percentage charged", "%"),
@@ -90,12 +91,7 @@ class Reading(CoordinatorEntity, SensorEntity):
         self._attr_unique_id = f"{device}_{key}"
         self._attr_device_info = {"identifiers": {parent}}
         if din:
-            self._attr_device_info = {
-                "identifiers": {("powerhome", device)}, "via_device": parent,
-                "manufacturer": "Tesla", "model": "Wall Connector",
-                "serial_number": din.rsplit("-", 1)[-1],
-                "name": "Wall Connector" if len(site.dins) == 1 else f"Wall Connector {din[-5:]}",
-            }
+            self._attr_device_info = connector_device(site, din)
         self._attr_entity_registry_enabled_default = (
             key not in DETAILS and key != "generator_power" and key not in DIAGNOSTICS
         )
@@ -168,8 +164,8 @@ class Reading(CoordinatorEntity, SensorEntity):
                 wh, _ = self.charge
                 return wh / 1000 if numeric(wh) else None
         value = (data or {}).get(self.key)
-        if self.key == "vin" and data and not str(value or "").strip():
-            return "Disconnected"
+        if self.key == "vin":
+            return vehicle_label(data or {})
         if self.native_unit_of_measurement:
             if not numeric(value):
                 return None

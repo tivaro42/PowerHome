@@ -186,3 +186,30 @@ class DetailTests(unittest.TestCase):
         self.assertEqual(totals["total_battery_discharge"], 0)
         self.assertEqual(totals["total_home_usage"], sum(
             2 * v for k, v in row.items() if k.startswith("consumer_")))
+
+
+class ConnectorStatusTests(unittest.TestCase):
+    def test_identification_is_independent(self):
+        from readings import charging, vehicle_label
+        unit = {"wall_connector_power": 7230, "vin": " "}
+        self.assertTrue(charging(unit))
+        self.assertEqual(vehicle_label(unit), "Unidentified")
+        unit.update(vin="Example", wall_connector_power=0)
+        self.assertFalse(charging(unit))
+        self.assertEqual(vehicle_label(unit), "Example")
+        self.assertIsNone(vehicle_label({}))
+
+    def test_power(self):
+        from readings import charging
+        for watts in (None, -1, "0", True, float("nan")):
+            self.assertIsNone(charging({"wall_connector_power": watts}))
+        self.assertFalse(charging({"wall_connector_power": 6}))
+        self.assertTrue(charging({"wall_connector_power": 100}))
+
+    def test_cable_requires_explicit_signal(self):
+        from readings import cable_connected
+        for power in (0, 7230):
+            self.assertIsNone(cable_connected({"wall_connector_power": power, "vin": ""}))
+        self.assertIsNone(cable_connected({"vehicle_connected": "false"}))
+        self.assertFalse(cable_connected({"cable_connected": False}))
+        self.assertTrue(cable_connected({"plugged_in": True}))

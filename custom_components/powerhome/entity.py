@@ -26,3 +26,13 @@ class Control(CoordinatorEntity):
     @property
     def value(self):
         return self.coordinator.data.get(self.key)
+
+
+def connector_device(site, din):
+    return {
+        "identifiers": {("powerhome", f"{site.site}_wc_{din}")},
+        "via_device": ("powerhome", site.site),
+        "manufacturer": "Tesla", "model": "Wall Connector",
+        "serial_number": din.rsplit("-", 1)[-1],
+        "name": "Wall Connector" if len(site.dins) == 1 else f"Wall Connector {din[-5:]}",
+    }
